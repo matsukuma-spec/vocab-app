@@ -494,4 +494,299 @@
       <h2>データのバックアップ（JSON）</h2>
       <div class="backup-actions">
         <button class="btn-small" onclick="exportJSON()">ファイルに保存</button>
-        <button class="btn-small" onclick="
+        <button class="btn-small" onclick="document.getElementById('import-file').click()">ファイルから復元</button>
+        <input type="file" id="import-file" accept=".json" style="display: none;" onchange="importJSON(event)">
+      </div>
+    </div>
+
+    <div class="box">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h2 style="margin: 0;">登録済みの単語 (<span id="total-count">0</span>)</h2>
+      </div>
+      <input type="text" id="search-input" placeholder="単語や意味で検索..." oninput="renderWordList()">
+      <ul id="word-list" class="word-list"></ul>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+  const STORAGE_KEY = 'my_simple_flashcards_v1';
+  let words = [];
+  let displayList = [];
+  let currentIndex = 0;
+  let isFlipped = false;
+  let isShuffled = false;
+
+  // 初期化
+  function init() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        words = JSON.parse(saved);
+      } catch (e) {
+        words = [];
+      }
+    } else {
+      // 初回起動時のサンプル単語（不要なら削除してください）
+      words = [
+        { id: Date.now(), front: 'apple', back: 'りんご\n（サンプル単語です。登録・一覧タブから削除できます）', learned: false }
+      ];
+      saveWords();
+    }
+    applyFilters(true);
+    renderWordList();
+  }
+
+  function saveWords() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(words));
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2000);
+  }
+
+  // タブ切り替え
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach((btn, idx) => {
+      btn.classList.toggle('active', (tab === 'study' && idx === 0) || (tab === 'manage' && idx === 1));
+    });
+    document.getElementById('view-study').classList.toggle('active', tab === 'study');
+    document.getElementById('view-manage').classList.toggle('active', tab === 'manage');
+
+    if (tab === 'study') {
+      applyFilters(false);
+    } else {
+      renderWordList();
+    }
+  }
+
+  // 絞り込みとシャッフルの適用
+  function applyFilters(resetIndex = false) {
+    const onlyUnlearned = document.getElementById('filter-unlearned').checked;
+    let filtered = onlyUnlearned ? words.filter(w => !w.learned) : [...words];
+
+    if (isShuffled) {
+      for (let i = filtered.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
+      }
+    }
+
+    displayList = filtered;
+    if (resetIndex || currentIndex >= displayList.length) {
+      currentIndex = 0;
+    }
+    isFlipped = false;
+    renderCard();
+  }
+
+  function toggleShuffle() {
+    isShuffled = !isShuffled;
+    const btn = document.getElementById('btn-shuffle');
+    btn.textContent = `シャッフル: ${isShuffled ? 'ON' : 'OFF'}`;
+    btn.classList.toggle('active', isShuffled);
+    applyFilters(true);
+  }
+
+  // カード描画
+  function renderCard() {
+    const studyArea = document.getElementById('study-area');
+    const emptyArea = document.getElementById('empty-study');
+
+    if (displayList.length === 0) {
+      studyArea.style.display = 'none';
+      emptyArea.style.display = 'block';
+      const onlyUnlearned = document.getElementById('filter-unlearned').checked;
+      document.getElementById('empty-study-msg').textContent =
+        (words.length > 0 && onlyUnlearned)
+          ? '未暗記の単語はありません！すべて覚えました。'
+          : 'まだ単語が登録されていません。';
+      return;
+    }
+
+    studyArea.style.display = 'flex';
+    emptyArea.style.display = 'none';
+
+    const item = displayList[currentIndex];
+    const cardEl = document.getElementById('flashcard');
+    const badgeEl = document.getElementById('side-badge');
+    const contentEl = document.getElementById('card-content');
+    const counterEl = document.getElementById('card-counter');
+    const learnedBtn = document.getElementById('btn-learned');
+
+    cardEl.classList.toggle('is-back', isFlipped);
+    badgeEl.textContent = isFlipped ? '裏面' : '表面';
+    contentEl.textContent = isFlipped ? item.back : item.front;
+    counterEl.textContent = `${currentIndex + 1} / ${displayList.length}`;
+
+    learnedBtn.classList.toggle('checked', item.learned);
+    learnedBtn.textContent = item.learned ? '✓ 覚えた済' : '✓ 覚えた';
+
+    document.getElementById('btn-prev').disabled = (currentIndex === 0);
+    document.getElementById('btn-next').disabled = (currentIndex === displayList.length - 1);
+  }
+
+  function flipCard() {
+    if (displayList.length === 0) return;
+    isFlipped = !isFlipped;
+    renderCard();
+  }
+
+  function prevCard() {
+    if (currentIndex > 0) {
+      currentIndex--;
+      isFlipped = false;
+      renderCard();
+    }
+  }
+
+  function nextCard() {
+    if (currentIndex < displayList.length - 1) {
+      currentIndex++;
+      isFlipped = false;
+      renderCard();
+    }
+  }
+
+  function toggleLearned(event) {
+    event.stopPropagation(); // カードのめくりイベントを防止
+    if (displayList.length === 0) return;
+    const currentItem = displayList[currentIndex];
+    const target = words.find(w => w.id === currentItem.id);
+    if (target) {
+      target.learned = !target.learned;
+      currentItem.learned = target.learned;
+      saveWords();
+      renderCard();
+    }
+  }
+
+  // スワイプ操作対応
+  let touchStartX = 0;
+  const flashcardEl = document.getElementById('flashcard');
+  flashcardEl.addEventListener('touchstart', e => {
+    touchStartX = e.changedTouches[0].screenX;
+  }, { passive: true });
+
+  flashcardEl.addEventListener('touchend', e => {
+    const touchEndX = e.changedTouches[0].screenX;
+    const diff = touchEndX - touchStartX;
+    if (Math.abs(diff) > 50) {
+      if (diff > 0) prevCard();
+      else nextCard();
+    }
+  }, { passive: true });
+
+  // 単語の追加・削除・一覧
+  function addWord(event) {
+    event.preventDefault();
+    const frontEl = document.getElementById('input-front');
+    const backEl = document.getElementById('input-back');
+    const front = frontEl.value.trim();
+    const back = backEl.value.trim();
+
+    if (!front || !back) return;
+
+    words.unshift({
+      id: Date.now() + Math.random(),
+      front: front,
+      back: back,
+      learned: false
+    });
+
+    saveWords();
+    frontEl.value = '';
+    backEl.value = '';
+    renderWordList();
+    showToast('単語を追加しました');
+  }
+
+  function deleteWord(id) {
+    if (!confirm('この単語を削除しますか？')) return;
+    words = words.filter(w => w.id !== id);
+    saveWords();
+    renderWordList();
+    showToast('削除しました');
+  }
+
+  function renderWordList() {
+    const listEl = document.getElementById('word-list');
+    const query = document.getElementById('search-input').value.trim().toLowerCase();
+    document.getElementById('total-count').textContent = words.length;
+
+    const filtered = words.filter(w =>
+      w.front.toLowerCase().includes(query) || w.back.toLowerCase().includes(query)
+    );
+
+    listEl.innerHTML = '';
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<li style="color: var(--text-sub); padding: 12px 0; text-align: center;">該当する単語がありません</li>';
+      return;
+    }
+
+    filtered.forEach(w => {
+      const li = document.createElement('li');
+      li.className = 'word-item';
+      li.innerHTML = `
+        <div class="word-item-text">
+          <div class="word-front">${escapeHTML(w.front)}${w.learned ? '<span class="badge-learned">覚えた</span>' : ''}</div>
+          <div class="word-back">${escapeHTML(w.back)}</div>
+        </div>
+        <button class="btn-delete" onclick="deleteWord(${w.id})">削除</button>
+      `;
+      listEl.appendChild(li);
+    });
+  }
+
+  function escapeHTML(str) {
+    return str.replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  // JSONバックアップ（書き出し・読み込み）
+  function exportJSON() {
+    const dataStr = JSON.stringify(words, null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const date = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `flashcards_backup_${date}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importJSON(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const imported = JSON.parse(e.target.result);
+        if (!Array.isArray(imported)) throw new Error('Invalid format');
+        if (confirm(`${imported.length}件のデータを読み込みますか？（現在のデータに上書きされます）`)) {
+          words = imported;
+          saveWords();
+          applyFilters(true);
+          renderWordList();
+          showToast('データを復元しました');
+        }
+      } catch (err) {
+        alert('ファイルの形式が正しくありません。');
+      }
+      event.target.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  init();
+</script>
+</body>
+</html>
