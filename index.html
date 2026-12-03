@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="マイ単語帳">
+  <title>マイ単語帳</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --card-bg: #ffffff;
+      --primary: #2563eb;
+      --primary-light: #eff6ff;
+      --text: #1f2937;
+      --text-sub: #6b7280;
+      --border: #e5e7eb;
+      --success: #10b981;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    /* ヘッダー・ナビゲーション */
+    header {
+      background: var(--card-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      padding-top: max(12px, env(safe-area-inset-top));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    header h1 {
+      font-size: 1.1rem;
+      margin: 0;
+      font-weight: 700;
+    }
+
+    .tabs {
+      display: flex;
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 3px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-sub);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--card-bg);
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    main {
+      flex: 1;
+      padding: 16px;
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+      max-width: 600px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    /* コントロールバー（学習画面） */
+    .controls-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .filter-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: var(--card-bg);
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .btn-small {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-small.active {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* 単語カード */
+    .card-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 280px;
+      margin-bottom: 16px;
+    }
+
+    .flashcard {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      min-height: 280px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+      transition: transform 0.1s ease;
+    }
+
+    .flashcard:active {
+      transform: scale(0.99);
+    }
+
+    .flashcard.is-back {
+      background: #fcfdfd;
+      border-color: #cbd5e1;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--text-sub);
+    }
+
+    .side-badge {
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      background: var(--bg);
+    }
+
+    .flashcard.is-back .side-badge {
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+
+    .card-content {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 1.6rem;
+      font-weight: 700;
+      line-height: 1.5;
+      word-break: break-word;
+      white-space: pre-wrap;
+      padding: 20px 0;
+    }
+
+    .flashcard.is-back .card-content {
+      font-size: 1.3rem;
+      font-weight: 500;
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    .tap-hint {
+      font-size: 0.75rem;
+      color: var(--text-sub);
+    }
+
+    .learned-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-sub);
+      cursor: pointer;
+    }
+
+    .learned-toggle.checked {
+      background: #ecfdf5;
+      border-color: var(--success);
+      color: var(--success);
+    }
+
+    /* ナビゲーションボタン（前へ・次へ） */
+    .nav-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .nav-btn {
+      padding: 16px;
+      font-size: 1rem;
+      font-weight: 700;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .nav-btn.primary {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* 登録・管理画面 */
+    .box {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .box h2 {
+      font-size: 1rem;
+      margin: 0 0 12px 0;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: var(--text-sub);
+    }
+
+    textarea, input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+      font-family: inherit;
+      resize: vertical;
+    }
+
+    textarea:focus, input[type="text"]:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 12px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 単語一覧 */
+    .word-list {
+      list-style: none;
+      padding: 0;
+      margin: 12px 0 0 0;
+    }
+
+    .word-item {
+      border-bottom: 1px solid var(--border);
+      padding: 12px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .word-item:last-child {
+      border-bottom: none;
+    }
+
+    .word-item-text {
+      flex: 1;
+      word-break: break-word;
+    }
+
+    .word-front {
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+
+    .word-back {
+      font-size: 0.9rem;
+      color: var(--text-sub);
+      white-space: pre-wrap;
+    }
+
+    .badge-learned {
+      display: inline-block;
+      font-size: 0.7rem;
+      background: #ecfdf5;
+      color: var(--success);
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .btn-delete {
+      background: #fef2f2;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* バックアップエリア */
+    .backup-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--text-sub);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(31, 41, 55, 0.9);
+      color: white;
+      padding: 10px 20px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>マイ単語帳</h1>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('study')">学習する</button>
+    <button class="tab-btn" onclick="switchTab('manage')">登録・一覧</button>
+  </div>
+</header>
+
+<main>
+  <!-- 学習画面 -->
+  <section id="view-study" class="view active">
+    <div class="controls-top">
+      <label class="filter-label">
+        <input type="checkbox" id="filter-unlearned" onchange="applyFilters(true)">
+        未暗記のみ表示
+      </label>
+      <button id="btn-shuffle" class="btn-small" onclick="toggleShuffle()">シャッフル: OFF</button>
+    </div>
+
+    <div id="study-area" style="display: flex; flex-direction: column; flex: 1;">
+      <div class="card-container">
+        <div id="flashcard" class="flashcard" onclick="flipCard()">
+          <div class="card-header">
+            <span id="side-badge" class="side-badge">表面</span>
+            <span id="card-counter">1 / 1</span>
+          </div>
+          <div id="card-content" class="card-content"></div>
+          <div class="card-footer">
+            <span class="tap-hint">タップで裏返す</span>
+            <button id="btn-learned" class="learned-toggle" onclick="toggleLearned(event)">
+              ✓ 覚えた
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-buttons">
+        <button id="btn-prev" class="nav-btn" onclick="prevCard()">← 前へ</button>
+        <button id="btn-next" class="nav-btn primary" onclick="nextCard()">次へ →</button>
+      </div>
+    </div>
+
+    <div id="empty-study" class="empty-state" style="display: none;">
+      <p id="empty-study-msg">表示できる単語がありません。</p>
+      <button class="btn-small" onclick="switchTab('manage')">単語を登録する</button>
+    </div>
+  </section>
+
+  <!-- 登録・一覧画面 -->
+  <section id="view-manage" class="view">
+    <div class="box">
+      <h2>新しい単語を登録</h2>
+      <form onsubmit="addWord(event)">
+        <div class="form-group">
+          <label for="input-front">表面（単語・フレーズ）</label>
+          <textarea id="input-front" rows="2" placeholder="例: ubiquitous" required></textarea>
+        </div>
+        <div class="form-group">
+          <label for="input-back">裏面（意味・メモ）</label>
+          <textarea id="input-back" rows="2" placeholder="例: 至るところにある、遍在する" required></textarea>
+        </div>
+        <button type="submit" class="btn-submit">単語を追加する</button>
+      </form>
+    </div>
+
+    <div class="box">
+      <h2>データのバックアップ（JSON）</h2>
+      <div class="backup-actions">
+        <button class="btn-small" onclick="exportJSON()">ファイルに保存</button>
+        <button class="btn-small" onclick="
